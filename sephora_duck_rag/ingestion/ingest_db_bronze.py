@@ -8,11 +8,8 @@ logger = get_logger()
 
 
 def ingest_db_bronze(con: duckdb.DuckDBPyConnection, dataset_path: str) -> None:
-    logger.info("Ingesting bronze layer.")
-
+    logger.info("Ingesting bronze layer: products.")
     path_products = Path(dataset_path) / "product_info.csv"
-    path_reviews = Path(dataset_path) / "reviews*.csv"
-
     con.execute(
         f"""
         CREATE OR REPLACE TABLE bronze_products AS
@@ -24,6 +21,10 @@ def ingest_db_bronze(con: duckdb.DuckDBPyConnection, dataset_path: str) -> None:
             );
         """
     )
+    logger.info("Ingested bronze layer: products.")
+
+    logger.info("Ingesting bronze layer: reviews.")
+    path_reviews = Path(dataset_path) / "reviews*.csv"
     con.execute(
         f"""
         CREATE OR REPLACE TABLE bronze_reviews AS
@@ -35,4 +36,4 @@ def ingest_db_bronze(con: duckdb.DuckDBPyConnection, dataset_path: str) -> None:
             );
         """
     )
-    logger.info("Ingested bronze layer.")
+    logger.info("Ingested bronze layer: reviews.")
