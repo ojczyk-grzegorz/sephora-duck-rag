@@ -6,10 +6,9 @@ from time import perf_counter_ns
 
 import duckdb
 import kagglehub
-from sentence_transformers import SentenceTransformer
 
-from utils.settings import get_settings
 from sephora_duck_rag.embeddings import embed_text
+from utils.settings import get_settings
 
 settings = get_settings()
 logger = logging.getLogger(settings.logger_name)
@@ -177,7 +176,7 @@ def create_embeddings(con: duckdb.DuckDBPyConnection) -> None:
     # Embedding only small subset of data due to time & compute constraints
     logger.info("Ingesting embeddings table: gold_product_reviews_embeddings.")
     start = perf_counter_ns()
-    con.execute("""
+    con.execute(f"""
         INSTALL vss;
         LOAD vss;
 
@@ -200,8 +199,8 @@ def create_embeddings(con: duckdb.DuckDBPyConnection) -> None:
             )
             SELECT
                 *
-                ,embed_text(review_title)::FLOAT[1024] AS review_title_embedding
-                ,embed_text(review_text)::FLOAT[1024] AS review_text_embedding
+                ,embed_text(review_title)::FLOAT[{settings.transformer_embed_dim}] AS review_title_embedding
+                ,embed_text(review_text)::FLOAT[{settings.transformer_embed_dim}] AS review_text_embedding
             FROM gold_product_reviews gpr
             JOIN subset s ON s.product_id = gpr.product_id;
     """)
