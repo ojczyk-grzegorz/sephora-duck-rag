@@ -1,3 +1,7 @@
+# Local
+data/
+
+
 # Virtual environment
 .venv/
 
