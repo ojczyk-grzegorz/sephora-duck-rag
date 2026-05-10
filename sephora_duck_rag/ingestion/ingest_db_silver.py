@@ -1,3 +1,5 @@
+from time import perf_counter_ns
+
 import duckdb
 
 from sephora_duck_rag.utils.logs import get_logger
@@ -7,7 +9,8 @@ logger = get_logger()
 
 def ingest_db_silver(con: duckdb.DuckDBPyConnection) -> None:
     logger.info("Ingesting silver layer: products.")
-    con.sql("""
+    start = perf_counter_ns()
+    con.execute("""
         CREATE OR REPLACE TABLE silver_products AS
             SELECT
                 * EXCLUDE (limited_edition, new , online_only, out_of_stock, sephora_exclusive , ingredients, highlights),
@@ -29,20 +32,19 @@ def ingest_db_silver(con: duckdb.DuckDBPyConnection) -> None:
                     ), ', '
                 ) AS ingredients
             FROM bronze_products;
-
-        SELECT * FROM silver_products LIMIT 10;
     """)
-    logger.info("Ingested silver layer: products.")
+    end = perf_counter_ns()
+    logger.info(f"Ingested silver layer: products, {(end - start) / 1e9:.3f}s.")
 
     logger.info("Ingesting silver layer: reviews.")
-    con.sql("""
+    start = perf_counter_ns()
+    con.execute("""
         CREATE OR REPLACE TABLE silver_reviews AS
             SELECT
                 column00 AS review_id,
-                * EXCLUDE (is_recommended),
+                * EXCLUDE (is_recommended, column00),
                 CAST(is_recommended AS BOOLEAN) AS is_recommended
             FROM bronze_reviews;
-
-        SELECT * FROM silver_reviews LIMIT 10;
     """)
-    logger.info("Ingested silver layer: reviews.")
+    end = perf_counter_ns()
+    logger.info(f"Ingested silver layer: reviews, {(end - start) / 1e9:.3f}s.")
