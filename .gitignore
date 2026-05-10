@@ -1,0 +1,44 @@
+# Virtual environment
+.venv/
+
+# Data — raw CSVs and built database (rebuild with pipeline.py)
+data/source/
+data/*.duckdb
+data/*.db
+
+# Environment variables
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# uv
+.python-version
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints/
+
+# Sentence-transformers model cache
+.cache/
+~/.cache/huggingface/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Kaggle credentials (if stored locally)
+~/.kaggle/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/settings.json
+.idea/
