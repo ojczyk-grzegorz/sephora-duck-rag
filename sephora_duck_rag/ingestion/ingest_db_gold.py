@@ -13,7 +13,8 @@ def ingest_db_gold(con: duckdb.DuckDBPyConnection) -> None:
     con.execute("""
         CREATE OR REPLACE TABLE gold_product_reviews AS
             SELECT
-                p.product_id
+                r.review_id
+                ,p.product_id
                 ,p.product_name
                 ,p.brand_id
                 ,p.brand_name

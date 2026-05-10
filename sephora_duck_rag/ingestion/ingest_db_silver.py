@@ -39,9 +39,11 @@ def ingest_db_silver(con: duckdb.DuckDBPyConnection) -> None:
     logger.info("Ingesting silver layer: reviews.")
     start = perf_counter_ns()
     con.execute("""
+        CREATE SEQUENCE IF NOT EXISTS reviews_seq START 1;
+
         CREATE OR REPLACE TABLE silver_reviews AS
             SELECT
-                column00 AS review_id,
+                nextval('reviews_seq') AS review_id,
                 * EXCLUDE (is_recommended, column00),
                 CAST(is_recommended AS BOOLEAN) AS is_recommended
             FROM bronze_reviews;
