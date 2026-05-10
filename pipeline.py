@@ -3,8 +3,8 @@ from time import perf_counter_ns
 import duckdb
 
 from sephora_duck_rag import etl
-from sephora_duck_rag.utils.logs import get_logger
-from sephora_duck_rag.utils.settings import get_settings
+from utils.logs import get_logger
+from utils.settings import get_settings
 
 settings = get_settings()
 logger = get_logger()

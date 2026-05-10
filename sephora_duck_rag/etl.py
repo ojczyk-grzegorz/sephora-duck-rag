@@ -8,7 +8,8 @@ import duckdb
 import kagglehub
 from sentence_transformers import SentenceTransformer
 
-from sephora_duck_rag.utils.settings import get_settings
+from utils.settings import get_settings
+from sephora_duck_rag.embeddings import embed_text
 
 settings = get_settings()
 logger = logging.getLogger(settings.logger_name)
@@ -159,10 +160,6 @@ def create_fts_index(con: duckdb.DuckDBPyConnection) -> None:
 def create_embeddings(con: duckdb.DuckDBPyConnection) -> None:
     logger.info("Getting embeddings model.")
     start = perf_counter_ns()
-    model = SentenceTransformer("mixedbread-ai/mxbai-embed-large-v1", device="cpu")
-
-    def embed_text(text):
-        return model.encode(text).tolist()
 
     with suppress(duckdb.NotImplementedException):
         con.create_function(
