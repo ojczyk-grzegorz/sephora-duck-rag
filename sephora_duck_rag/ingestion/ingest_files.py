@@ -3,7 +3,7 @@ import os
 
 import kagglehub
 
-from sephora_duck_rag.settings import get_settings
+from sephora_duck_rag.utils.settings import get_settings
 
 settings = get_settings()
 logger = logging.getLogger(settings.logger_name)
