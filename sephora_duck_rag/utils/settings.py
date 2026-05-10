@@ -9,6 +9,7 @@ class Settings(BaseSettings):
 
     dataset_name: str
     dataset_path: str
+    db_path: str
     logger_formatter_datefmt: str
     logger_formatter_fmt: str
     logger_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
