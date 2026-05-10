@@ -30,21 +30,38 @@ def create_embeddings(con: duckdb.DuckDBPyConnection) -> None:
         f"Got embeddings model, created UDF: embed_text, {(end - start) / 1e9:.3f}s."
     )
 
-    logger.info("Ingesting rag table: gold_product_reviews_rag.")
+    # Embedding only small subset of data due to time & compute constraints
+    logger.info("Ingesting embeddings table: gold_product_reviews_embeddings.")
     start = perf_counter_ns()
     con.execute("""
         INSTALL vss;
         LOAD vss;
+
         SET hnsw_enable_experimental_persistence = TRUE;
 
-        CREATE OR REPLACE TABLE gold_product_reviews_rag AS
+        CREATE OR REPLACE TABLE gold_product_reviews_embeddings AS
+            WITH subset AS (
+                SELECT
+                    product_id
+                FROM gold_product_reviews
+                GROUP BY product_id
+                HAVING (
+                    count(product_id) <= 50
+                    AND count(product_id) >= 30
+                    AND min(rating) = 1
+                    AND max(rating) = 5
+                    AND abs(avg(rating) - 2.5) <= 1
+                )
+                LIMIT 10
+            )
             SELECT
                 *
                 ,embed_text(review_title)::FLOAT[1024] AS review_title_embedding
                 ,embed_text(review_text)::FLOAT[1024] AS review_text_embedding
-            FROM gold_product_reviews;
+            FROM gold_product_reviews gpr
+            JOIN subset s ON s.product_id = gpr.product_id;
     """)
     end = perf_counter_ns()
     logger.info(
-        f"Ingested rag table: gold_product_reviews_rag, {(end - start) / 1e9:.3f}s."
+        f"Ingested rag table: gold_product_reviews_embeddings, {(end - start) / 1e9:.3f}s."
     )

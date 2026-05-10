@@ -6,7 +6,7 @@ from sephora_duck_rag.ingestion import (
     ingest_db_silver,
     ingest_files,
 )
-from sephora_duck_rag.rag import rag
+from sephora_duck_rag.text_processing import embeddings, full_text_search
 from sephora_duck_rag.utils.logs import get_logger
 from sephora_duck_rag.utils.settings import get_settings
 
@@ -22,7 +22,8 @@ def main():
         ingest_db_bronze.ingest_db_bronze(con, settings.dataset_path)
         ingest_db_silver.ingest_db_silver(con)
         ingest_db_gold.ingest_db_gold(con)
-        rag.create_embeddings(con)
+        full_text_search.create_fts_index(con)
+        embeddings.create_embeddings(con)
 
 
 if __name__ == "__main__":
