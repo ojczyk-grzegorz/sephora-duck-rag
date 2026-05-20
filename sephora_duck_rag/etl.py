@@ -3,100 +3,92 @@ import os
 from contextlib import suppress
 from pathlib import Path
 from time import perf_counter_ns
+from typing import Callable
 
 import duckdb
 import kagglehub
 
 from sephora_duck_rag.embeddings import embed_text
 from utils.settings import get_settings
+from utils.models import TableNames
+
 
 settings = get_settings()
 logger = logging.getLogger(settings.logger_name)
 
+def ingestion_timer(table_name: str):
+    def decorator(func: Callable):
+        def wrapper(*args, **kwargs):
+            logger.info(f"Processing table: {table_name}.")
+            start = perf_counter_ns()
+            result = func(*args, **kwargs)
+            end = perf_counter_ns()
+            logger.info(f"Processed table: {table_name}, {(end - start) / 1e9:.3f}s.")
+            return result
+        return wrapper
+    return decorator
 
-def download_dataset(dataset_name: str, dataset_path: str) -> None:
+
+def download_dataset(dataset_name: str, path_dataset: Path) -> None:
     logger.info("Downloading dataset.")
-    os.makedirs(dataset_path, exist_ok=True)
-    if not os.listdir(dataset_path):
+    os.makedirs(path_dataset, exist_ok=True)
+    
+    if not os.listdir(path_dataset):
         start = perf_counter_ns()
-        kagglehub.dataset_download(dataset_name, output_dir=dataset_path)
+        kagglehub.dataset_download(dataset_name, output_dir=path_dataset)
         end = perf_counter_ns()
         logger.info(f"Dataset downloaded, {(end - start) / 1e9:.3f}s.")
     else:
         logger.info("Dataset already exists, skipping download.")
 
 
-def ingest_db_bronze(con: duckdb.DuckDBPyConnection, dataset_path: str) -> None:
-    logger.info("Ingesting bronze layer: products.")
-    path_products = Path(dataset_path) / "product_info.csv"
-    start = perf_counter_ns()
-    con.execute(
-        f"""
-        CREATE OR REPLACE TABLE bronze_products AS
-            SELECT *
-            FROM read_csv(
-                '{path_products}',
-                header = true,
-                delim = ','
-            );
-        """
-    )
-    end = perf_counter_ns()
-    logger.info(f"Ingested bronze layer: products, {(end - start) / 1e9:.3f}s.")
-
-    logger.info("Ingesting bronze layer: reviews.")
-    path_reviews = Path(dataset_path) / "reviews*.csv"
-    start = perf_counter_ns()
-    con.execute(
-        f"""
-        CREATE OR REPLACE TABLE bronze_reviews AS
-            SELECT *
-            FROM read_csv(
-                '{path_reviews}',
-                header = true,
-                delim = ','
-            );
-        """
-    )
-    end = perf_counter_ns()
-    logger.info(f"Ingested bronze layer: reviews, {(end - start) / 1e9:.3f}s.")
+@ingestion_timer(TableNames.BRONZE_PRODUCTS)
+def ingest_db_bronze_products(con: duckdb.DuckDBPyConnection, path_products: Path) -> None:
+    products_bronze: duckdb.DuckDBPyRelation = con.read_csv(path_products, header=True, delim=',')
+    products_bronze.to_table(con, TableNames.BRONZE_PRODUCTS, overwrite=True)
 
 
+@ingestion_timer(TableNames.BRONZE_REVIEWS)
+def ingest_db_bronze_reviews(con: duckdb.DuckDBPyConnection, path_reviews: Path) -> None:
+    reviews_bronze: duckdb.DuckDBPyRelation = con.read_csv(path_reviews, header=True, delim=',')
+    reviews_bronze.to_table(con, TableNames.BRONZE_REVIEWS, overwrite=True)
+
+@ingestion_timer(TableNames.SILVER_PRODUCTS)
 def ingest_db_silver(con: duckdb.DuckDBPyConnection) -> None:
     logger.info("Ingesting silver layer: products.")
     start = perf_counter_ns()
-    con.execute("""
-        CREATE OR REPLACE TABLE silver_products AS
-            SELECT
-                * EXCLUDE (limited_edition, new , online_only, out_of_stock, sephora_exclusive , ingredients, highlights),
-                CAST(limited_edition AS BOOLEAN) AS limited_edition,
-                CAST(new AS BOOLEAN) AS new,
-                CAST(online_only AS BOOLEAN) AS online_only,
-                CAST(out_of_stock AS BOOLEAN) AS out_of_stock,
-                CAST(sephora_exclusive AS BOOLEAN) AS sephora_exclusive,
-                string_split(
-                    trim(
-                        replace(highlights, $$'$$, ''),
-                        '[]'
-                    ), ', '
-                ) AS highlights,
-                string_split(
-                    trim(
-                        replace(ingredients, $$'$$, ''),
-                        '[]'
-                    ), ', '
-                ) AS ingredients
-            FROM bronze_products;
+
+    silver_products = con.sql("""
+        SELECT
+            * EXCLUDE (limited_edition, new , online_only, out_of_stock, sephora_exclusive , ingredients, highlights),
+            CAST(limited_edition AS BOOLEAN) AS limited_edition,
+            CAST(new AS BOOLEAN) AS new,
+            CAST(online_only AS BOOLEAN) AS online_only,
+            CAST(out_of_stock AS BOOLEAN) AS out_of_stock,
+            CAST(sephora_exclusive AS BOOLEAN) AS sephora_exclusive,
+            string_split(
+                trim(
+                    replace(highlights, $$'$$, ''),
+                    '[]'
+                ), ', '
+            ) AS highlights,
+            string_split(
+                trim(
+                    replace(ingredients, $$'$$, ''),
+                    '[]'
+                ), ', '
+            ) AS ingredients
+        FROM bronze_products;
     """)
+    silver_products.to_table(con, TableNames.SILVER_PRODUCTS, overwrite=True)
+
     end = perf_counter_ns()
     logger.info(f"Ingested silver layer: products, {(end - start) / 1e9:.3f}s.")
 
     logger.info("Ingesting silver layer: reviews.")
     start = perf_counter_ns()
+    con.sql("CREATE SEQUENCE IF NOT EXISTS reviews_seq START 1;")
     con.execute("""
-        CREATE SEQUENCE IF NOT EXISTS reviews_seq START 1;
-
-        CREATE OR REPLACE TABLE silver_reviews AS
             SELECT
                 nextval('reviews_seq') AS review_id,
                 * EXCLUDE (is_recommended, column00),
