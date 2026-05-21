@@ -5,17 +5,17 @@ from pathlib import Path
 import duckdb
 import kagglehub
 
-from etl.utils.transformations import (
+from sephora_duck_rag.etl.utils.transformations import (
     drop_table_if_exists,
     transform_gold_to_embeddings_subset,
     transform_products_bronze_to_silver,
     transform_reviews_bronze_to_silver,
     transform_silver_to_gold,
 )
-from utils.embeddings import embed_text
-from utils.logs import get_logger, processing_timer
-from utils.models import TableFunctionNames, TableNames
-from utils.settings import get_settings
+from sephora_duck_rag.utils.embeddings import embed_text
+from sephora_duck_rag.utils.logs import get_logger, processing_timer
+from sephora_duck_rag.utils.models import TableFunctionNames, TableNames
+from sephora_duck_rag.utils.settings import get_settings
 
 settings = get_settings()
 logger = get_logger()

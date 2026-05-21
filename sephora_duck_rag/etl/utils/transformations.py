@@ -1,7 +1,7 @@
 import duckdb
 
-from utils.models import TableNames
-from utils.settings import get_settings
+from sephora_duck_rag.utils.models import TableNames
+from sephora_duck_rag.utils.settings import get_settings
 
 settings = get_settings()
 
