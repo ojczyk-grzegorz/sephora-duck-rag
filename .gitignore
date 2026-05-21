@@ -2,6 +2,9 @@
 data/
 
 
+# Ruff
+.ruff_cache/
+
 # Virtual environment
 .venv/
 

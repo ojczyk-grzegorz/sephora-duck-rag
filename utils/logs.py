@@ -1,5 +1,7 @@
 import logging
+from collections.abc import Callable
 from functools import lru_cache
+from time import perf_counter_ns
 
 from utils.settings import get_settings
 
@@ -19,3 +21,21 @@ def get_logger() -> logging.Logger:
     logger.addHandler(handler)
 
     return logger
+
+
+logger = get_logger()
+
+
+def processing_timer(table_name: str):
+    def decorator(func: Callable):
+        def wrapper(*args, **kwargs):
+            logger.info(f"Processing: {table_name}.")
+            start = perf_counter_ns()
+            result = func(*args, **kwargs)
+            end = perf_counter_ns()
+            logger.info(f"Processed: {table_name}, {(end - start) / 1e9:.3f}s.")
+            return result
+
+        return wrapper
+
+    return decorator

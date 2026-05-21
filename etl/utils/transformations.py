@@ -6,10 +6,14 @@ from utils.settings import get_settings
 settings = get_settings()
 
 
+def drop_table_if_exists(con: duckdb.DuckDBPyConnection, table_name: str) -> None:
+    con.sql(f"DROP TABLE IF EXISTS {table_name}")
+
+
 def transform_products_bronze_to_silver(
     con: duckdb.DuckDBPyConnection,
 ) -> duckdb.DuckDBPyRelation:
-    return con.execute(f"""
+    return con.sql(f"""
         SELECT
             product_id
             ,product_name
@@ -30,7 +34,7 @@ def transform_reviews_bronze_to_silver(
     con: duckdb.DuckDBPyConnection,
 ) -> duckdb.DuckDBPyRelation:
     con.sql("CREATE SEQUENCE IF NOT EXISTS reviews_seq START 1;")
-    return con.execute(f"""
+    return con.sql(f"""
         SELECT
             nextval('reviews_seq') AS review_id,
             * EXCLUDE (is_recommended, column00),
@@ -40,7 +44,7 @@ def transform_reviews_bronze_to_silver(
 
 
 def transform_silver_to_gold(con: duckdb.DuckDBPyConnection) -> duckdb.DuckDBPyRelation:
-    return con.execute("""
+    return con.sql("""
         SELECT
             r.review_id
             ,p.product_id
@@ -67,31 +71,30 @@ def transform_silver_to_gold(con: duckdb.DuckDBPyConnection) -> duckdb.DuckDBPyR
 def transform_gold_to_embeddings_subset(
     con: duckdb.DuckDBPyConnection,
 ) -> duckdb.DuckDBPyRelation:
-    return con.execute(f"""
+    return con.sql(f"""
         INSTALL vss;
         LOAD vss;
 
         SET hnsw_enable_experimental_persistence = TRUE;
 
-        CREATE OR REPLACE TABLE gold_product_reviews_embeddings AS
-            WITH subset AS (
-                SELECT
-                    product_id
-                FROM gold_product_reviews
-                GROUP BY product_id
-                HAVING (
-                    count(product_id) <= 50
-                    AND count(product_id) >= 30
-                    AND min(rating) = 1
-                    AND max(rating) = 5
-                    AND abs(avg(rating) - 2.5) <= 1
-                )
-                LIMIT 10
-            )
+        WITH subset AS (
             SELECT
-                *
-                ,embed_text(review_title)::FLOAT[{settings.transformer_embed_dim}] AS review_title_embedding
-                ,embed_text(review_text)::FLOAT[{settings.transformer_embed_dim}] AS review_text_embedding
-            FROM gold_product_reviews gpr
-            JOIN subset s ON s.product_id = gpr.product_id;
+                product_id
+            FROM gold_product_reviews
+            GROUP BY product_id
+            HAVING (
+                count(product_id) <= 50
+                AND count(product_id) >= 30
+                AND min(rating) = 1
+                AND max(rating) = 5
+                AND abs(avg(rating) - 2.5) <= 1
+            )
+            LIMIT 10
+        )
+        SELECT
+            *
+            ,embed_text(review_title)::FLOAT[{settings.transformer_embed_dim}] AS review_title_embedding
+            ,embed_text(review_text)::FLOAT[{settings.transformer_embed_dim}] AS review_text_embedding
+        FROM gold_product_reviews gpr
+        JOIN subset s ON s.product_id = gpr.product_id;
     """)
