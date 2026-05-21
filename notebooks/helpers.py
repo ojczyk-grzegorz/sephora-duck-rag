@@ -13,7 +13,7 @@ def query_embedding(
     result = con.sql(
         f"""
         SELECT
-            {', '.join(select)}
+            {", ".join(select)}
         FROM {table}
         ORDER BY array_distance({column}, ?::FLOAT[{embed_dim}]) ASC
         LIMIT {limit};
